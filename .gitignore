@@ -177,3 +177,7 @@ slurm/
 launch*.sh
 results/
 draft/
+
+# Polarization analysis: generated outputs
+analysis/polarization/plots/
+analysis/polarization/results/
