@@ -238,16 +238,29 @@ def ranking_agreement(rankings: Iterable[Sequence[str]]) -> dict:
     }
 
 
-def ranking_polarization(rankings: Iterable[Sequence[str]]) -> dict:
-    """sw-cntr^V polarization of a set of party rankings, with the two camps."""
+def ranking_polarization(rankings: Iterable[Sequence[str]], with_mask: bool = False):
+    """sw-cntr^V polarization of a set of party rankings, with the two camps.
+
+    Besides the index, describes the best split:
+        camp_balance     smaller camp / n, in [0, 1/2]; a 90/10 split is barely a split
+        camp_separation  swap distance between the camp centers / (m choose 2), in [0, 1];
+                         1 when the centers are reverse orders
+    Both are 0 when no split beats the whole electorate.  With ``with_mask``
+    also returns the boolean camp of each ranking (True = camp 1), in input order.
+    """
     votes, candidates = to_election(rankings)
+    n, m = votes.shape
     pol, medoids, mask = sw_cntr_v_polarization(votes)
     name = lambda v: " > ".join(candidates[c] for c in v)
     out = {"sw_cntr_v_pol": pol,
            "camp1_center": name(medoids[0]), "camp1_size": int(mask.sum())}
     if len(medoids) > 1:
         out.update(camp2_center=name(medoids[1]), camp2_size=int((~mask).sum()))
-    return out
+        out["camp_balance"] = float(min(mask.sum(), (~mask).sum()) / n)
+        out["camp_separation"] = float(swap_distance_matrix(medoids)[0, 1] / (m * (m - 1) / 2))
+    else:
+        out.update(camp_balance=0.0, camp_separation=0.0)
+    return (out, mask) if with_mask else out
 
 
 def ranking_diversity(rankings: Iterable[Sequence[str]], parts: int = DIVERSITY_PARTS) -> dict:

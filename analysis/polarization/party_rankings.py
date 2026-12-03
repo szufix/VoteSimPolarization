@@ -140,6 +140,61 @@ def rank_positions(df: pd.DataFrame) -> pd.DataFrame:
     return pos.reindex(columns=PARTIES)
 
 
+# ---------------------------------------------------------------- left-right axis
+
+
+def axis_positions(parties, axis: list[str] = PARTIES) -> dict[str, float]:
+    """Position of each standing party on ``axis``, evenly spaced in [-1, 1] (left = -1).
+
+    Parties not standing are skipped, so with 5 parties the ends are still -1 and 1.
+    """
+    standing = [p for p in axis if p in set(parties)]
+    if missing := set(parties) - set(standing):
+        raise ValueError(f"parties not on the axis: {sorted(missing)}")
+    k = len(standing)
+    return {p: (2 * i - (k - 1)) / (k - 1) for i, p in enumerate(standing)}
+
+
+def is_single_peaked(ranking, axis: list[str] = PARTIES) -> bool:
+    """True iff every prefix of ``ranking`` is a contiguous interval of ``axis``."""
+    order = [p for p in axis if p in set(ranking)]
+    idx = {p: i for i, p in enumerate(order)}
+    lo = hi = idx[ranking[0]]
+    for p in ranking[1:]:
+        if idx[p] == lo - 1:
+            lo -= 1
+        elif idx[p] == hi + 1:
+            hi += 1
+        else:
+            return False
+    return True
+
+
+def ranking_extremity(rankings, axis: list[str] = PARTIES) -> dict:
+    """Extremity of an electorate, read off each voter's first choice on the left-right axis.
+
+    Unlike agreement / polarization / diversity, which only compare the votes to
+    each other, this needs an external axis: an electorate packed at the far
+    right has agreement 1 but extremity 1.
+
+        mean_position   mean position of the first choices, -1 (left) .. 1 (right)
+        extremity       mean |position| of the first choices, 0 .. 1 (with 6 parties
+                        the two centre parties sit at +-0.2, so the floor is 0.2)
+        end_share       share of first choices for a party at either end of the axis
+        single_peaked   share of ballots single-peaked on the axis (random: 2^(m-1) / m!),
+                        i.e. how well the axis describes these voters at all
+    """
+    rankings = [tuple(r) for r in rankings]
+    pos = axis_positions(rankings[0], axis)
+    top = [pos[r[0]] for r in rankings]
+    return {
+        "mean_position": sum(top) / len(top),
+        "extremity": sum(abs(t) for t in top) / len(top),
+        "end_share": sum(abs(t) == 1 for t in top) / len(top),
+        "single_peaked": sum(is_single_peaked(r, axis) for r in rankings) / len(rankings),
+    }
+
+
 # ---------------------------------------------------------------- summaries
 
 
